@@ -1,0 +1,40 @@
+{
+  "name": "unified-inbox",
+  "productName": "Inbox",
+  "version": "1.0.0",
+  "description": "Every chat and email in one tab.",
+  "main": "src/main.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac dir --arm64 --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.personal.inbox",
+    "productName": "Inbox",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.social-networking",
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.png",
+      "identity": null,
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Inbox reads your Mail inbox and sends the replies you write."
+      }
+    }
+  }
+}
