@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: unified-inbox
     steps:
       - uses: actions/checkout@v5
 
