@@ -25,6 +25,15 @@
       "src/**/*",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "vendor/kakaocli",
+        "to": "kakaocli",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
     "mac": {
       "category": "public.app-category.social-networking",
       "target": [

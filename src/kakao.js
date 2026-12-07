@@ -1,7 +1,9 @@
 'use strict';
 
-// KakaoTalk through the open-source `kakaocli` tool (MIT licence, by Silver Flight Group):
-//   brew install silver-flight-group/tap/kakaocli
+// KakaoTalk through the open-source `kakaocli` tool (MIT licence, by Silver Flight Group).
+// The Apple Silicon build of Inbox carries its own copy (built on GitHub, see the workflow),
+// so no Xcode or Homebrew is needed. A Homebrew-installed copy is used as a fallback:
+//   brew install silver-flight-group/tap/kakaocli   (this needs the full Xcode app)
 // Reading uses KakaoTalk for Mac's own local database (no contact with Kakao's servers).
 // Sending drives the KakaoTalk window through macOS Accessibility.
 //
@@ -10,12 +12,21 @@
 
 const { spawn } = require('child_process');
 const fs = require('fs');
+const path = require('path');
 const readline = require('readline');
 const { run, ScriptError } = require('./osa');
 const util = require('./util');
 
-const CANDIDATES = (process.env.INBOX_KAKAOCLI || '/opt/homebrew/bin/kakaocli:/usr/local/bin/kakaocli').split(':');
 const KAKAO_COLOR = '#E5B800';
+
+function candidates() {
+  if (process.env.INBOX_KAKAOCLI) return process.env.INBOX_KAKAOCLI.split(':');
+  const list = [];
+  // The bundled copy is built for Apple Silicon only.
+  if (process.resourcesPath && process.arch === 'arm64') list.push(path.join(process.resourcesPath, 'kakaocli', 'kakaocli'));
+  list.push('/opt/homebrew/bin/kakaocli', '/usr/local/bin/kakaocli');
+  return list;
+}
 
 function pick(obj, keys) {
   if (!obj || typeof obj !== 'object') return undefined;
@@ -136,7 +147,7 @@ class KakaoSource {
   }
 
   findBinary(custom) {
-    const list = custom ? [custom, ...CANDIDATES] : CANDIDATES;
+    const list = custom ? [custom, ...candidates()] : candidates();
     this.bin = list.find((p) => {
       try {
         fs.accessSync(p, fs.constants.X_OK);

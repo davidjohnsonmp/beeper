@@ -21,6 +21,38 @@ jobs:
       - name: Install
         run: npm install --no-audit --no-fund
 
+      # GitHub's Mac machines have the full Xcode app, so kakaocli can be built here and
+      # packed into Inbox, together with the libraries it needs. Users then need neither
+      # Xcode nor Homebrew. If this step fails, the app still builds without it.
+      - name: Prepare folder for kakaocli
+        run: mkdir -p vendor/kakaocli
+
+      - name: Build kakaocli and pack it with its libraries
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          brew install silver-flight-group/tap/kakaocli dylibbundler
+          src="$(realpath "$(brew --prefix)/bin/kakaocli")"
+          file "$src"
+          if ! file "$src" | grep -q "Mach-O"; then
+            echo "kakaocli is not a single program file; skipping"
+            exit 1
+          fi
+          cp "$src" vendor/kakaocli/kakaocli
+          chmod u+w vendor/kakaocli/kakaocli
+          mkdir -p vendor/kakaocli/libs
+          dylibbundler -od -b -x vendor/kakaocli/kakaocli -d vendor/kakaocli/libs -p @executable_path/libs/
+          for f in vendor/kakaocli/libs/*.dylib vendor/kakaocli/kakaocli; do
+            [ -e "$f" ] && codesign --force --sign - "$f"
+          done
+          otool -L vendor/kakaocli/kakaocli
+          vendor/kakaocli/kakaocli --help > /dev/null 2>&1 || vendor/kakaocli/kakaocli --version || true
+          ls -la vendor/kakaocli vendor/kakaocli/libs
+
+      - name: Remove a half-finished kakaocli
+        run: |
+          if [ ! -x vendor/kakaocli/kakaocli ]; then rm -rf vendor/kakaocli && mkdir -p vendor/kakaocli; fi
+
       - name: Package for Apple Silicon and Intel
         run: npx electron-builder --mac dir --arm64 --x64 --publish never
         env:

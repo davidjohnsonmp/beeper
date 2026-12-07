@@ -48,9 +48,9 @@ Inbox starts with **Instagram (Account 1)**, **Instagram (Account 2)**, **WhatsA
 ## 5. KakaoTalk
 
 1. Install KakaoTalk for Mac from the App Store, open it and sign in.
-2. If you don’t have Homebrew yet, install it from brew.sh.
-3. In Terminal, run: `brew install silver-flight-group/tap/kakaocli`
-4. Give Inbox Full Disk Access and Accessibility (see above). Keep KakaoTalk running.
+2. Give Inbox Full Disk Access and Accessibility (see above). Keep KakaoTalk running.
+
+The Apple Silicon build of Inbox already includes the kakaocli tool, so there’s nothing else to install. On an Intel Mac (or if Settings says kakaocli wasn’t found), install the full Xcode app from the App Store, then run `brew install silver-flight-group/tap/kakaocli` in Terminal.
 
 Reading uses the copy of your chats that KakaoTalk already keeps on your Mac, so Kakao’s servers aren’t contacted. Sending types into the KakaoTalk window for you. Kakao doesn’t officially allow automated sending, so this carries a small risk to your account. You can switch sending off in Settings, and **Open KakaoTalk** is always available instead. Older history only appears for chats you’ve opened on the Mac.
 
