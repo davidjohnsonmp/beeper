@@ -1,58 +1,30 @@
 'use strict';
 
-// Email comes from Apple Mail, so every account already set up in Mail shows up here.
+// Email comes from Apple Mail, so every account already set up in Mail (iCloud, Gmail,
+// school accounts…) shows up here.
 //
-// Listing: read Mail's own message index ("Envelope Index", a SQLite file) with macOS's
-// built-in sqlite3. Fast, but macOS only allows it once Inbox has Full Disk Access.
-// If that isn't granted, fall back to asking Mail directly through JavaScript for
-// Automation (slower, only recent days).
+// Listing: read Mail's own message index ("Envelope Index", a SQLite file). Fast, but
+// macOS only allows it once Inbox has Full Disk Access. Without it, fall back to asking
+// Mail directly through JavaScript for Automation (slower, only recent days).
 //
 // Opening, marking read and replying always go through Mail itself.
 
-const { execFile } = require('child_process');
 const fs = require('fs');
 const fsp = fs.promises;
 const os = require('os');
 const path = require('path');
 const util = require('./util');
+const { jxa, queryDb, isPermissionError, ScriptError } = require('./osa');
 
-const SQLITE = process.env.INBOX_SQLITE_BIN || '/usr/bin/sqlite3';
-const OSASCRIPT = '/usr/bin/osascript';
 const MAIL_ROOT = process.env.INBOX_MAIL_ROOT || path.join(os.homedir(), 'Library', 'Mail');
 const LIST_LIMIT = 80;
 const FALLBACK_DAYS = 4;
 
-class MailError extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-}
-
-function run(file, args, timeout = 60000) {
-  return new Promise((resolve, reject) => {
-    execFile(file, args, { maxBuffer: 64 * 1024 * 1024, timeout }, (err, stdout, stderr) => {
-      if (err) {
-        err.stderr = String(stderr || '');
-        reject(err);
-      } else {
-        resolve(String(stdout));
-      }
-    });
-  });
-}
+class MailError extends ScriptError {}
 
 // ---------------------------------------------------------------- JXA scripts
 
-// Arguments travel as one URI-encoded JSON blob prefixed with "a", so nothing a
-// user types can be mistaken for an osascript option.
-function packArgs(payload) {
-  return `a${encodeURIComponent(JSON.stringify(payload || {}))}`;
-}
-
-const JXA_HELPERS = `
-function input(argv) { return JSON.parse(decodeURIComponent(argv[0].slice(1))); }
-function safe(f, d) { try { var v = f(); return v === undefined || v === null ? d : v; } catch (e) { return d; } }
+const FIND_MESSAGE = `
 function findMessage(Mail, p) {
   var attempts = [];
   var hasBox = p.accountId && p.mailboxName;
@@ -74,7 +46,7 @@ function people(list) {
 }
 `;
 
-const ACCOUNTS_SCRIPT = `${JXA_HELPERS}
+const ACCOUNTS_SCRIPT = `
 function run(argv) {
   var Mail = Application('Mail');
   if (!Mail.running()) return JSON.stringify(null);
@@ -91,7 +63,7 @@ function run(argv) {
   return JSON.stringify(out);
 }`;
 
-const LIST_SCRIPT = `${JXA_HELPERS}
+const LIST_SCRIPT = `
 function run(argv) {
   var p = input(argv);
   var Mail = Application('Mail');
@@ -105,7 +77,7 @@ function run(argv) {
   return JSON.stringify(out);
 }`;
 
-const OPEN_SCRIPT = `${JXA_HELPERS}
+const OPEN_SCRIPT = `${FIND_MESSAGE}
 function run(argv) {
   var p = input(argv);
   var Mail = Application('Mail');
@@ -125,7 +97,7 @@ function run(argv) {
   });
 }`;
 
-const REPLY_SCRIPT = `${JXA_HELPERS}
+const REPLY_SCRIPT = `${FIND_MESSAGE}
 function run(argv) {
   var p = input(argv);
   var Mail = Application('Mail');
@@ -147,35 +119,7 @@ function run(argv) {
   return JSON.stringify({ ok: true, sent: !!p.send });
 }`;
 
-function cleanScriptError(text) {
-  const s = String(text || '').trim();
-  const m = /Error:\s*(.+?)(?:\s*\(-?\d+\))?\s*$/s.exec(s);
-  return (m ? m[1] : s).trim();
-}
-
-async function jxa(script, payload, timeout = 60000) {
-  let out;
-  try {
-    out = await run(OSASCRIPT, ['-l', 'JavaScript', '-e', script, packArgs(payload)], timeout);
-  } catch (err) {
-    const msg = `${err.stderr || ''} ${err.message || ''}`;
-    if (/-1743|not allowed|not authori[sz]ed/i.test(msg)) {
-      throw new MailError(
-        'NO_AUTOMATION',
-        'Inbox isn’t allowed to control Mail. Turn it on in System Settings → Privacy & Security → Automation → Inbox → Mail.'
-      );
-    }
-    if (err.killed) throw new MailError('TIMEOUT', 'Mail took too long to answer. Try again in a moment.');
-    throw new MailError('MAIL_SCRIPT', cleanScriptError(err.stderr) || 'Mail didn’t respond.');
-  }
-  const text = out.trim();
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch (_) {
-    throw new MailError('MAIL_SCRIPT', 'Mail sent back something unexpected.');
-  }
-}
+const mailJxa = (script, payload, timeout) => jxa(script, payload, { timeout, app: 'Mail' });
 
 // ---------------------------------------------------------------- Envelope Index
 
@@ -184,7 +128,7 @@ async function findEnvelopeIndex() {
   try {
     entries = await fsp.readdir(MAIL_ROOT);
   } catch (err) {
-    if (err.code === 'EPERM' || err.code === 'EACCES') throw new MailError('NO_ACCESS', 'Full Disk Access is off for Inbox.');
+    if (isPermissionError(err)) throw new MailError('NO_ACCESS', 'Full Disk Access is off for Inbox.');
     if (err.code === 'ENOENT') throw new MailError('NOT_FOUND', 'Apple Mail hasn’t been set up on this Mac yet.');
     throw err;
   }
@@ -197,42 +141,13 @@ async function findEnvelopeIndex() {
       await fsp.access(file, fs.constants.R_OK);
       return file;
     } catch (err) {
-      if (err.code === 'EPERM' || err.code === 'EACCES') throw new MailError('NO_ACCESS', 'Full Disk Access is off for Inbox.');
+      if (isPermissionError(err)) throw new MailError('NO_ACCESS', 'Full Disk Access is off for Inbox.');
     }
   }
   throw new MailError('NOT_FOUND', 'Couldn’t find Mail’s message index.');
 }
 
-async function sqlJson(db, sql) {
-  const out = await run(SQLITE, ['-readonly', '-json', db, sql], 30000);
-  const text = out.trim();
-  return text ? JSON.parse(text) : [];
-}
-
-// Mail keeps its index open. If a direct read fails (busy/locked), read a private copy.
-async function copyDatabase(db) {
-  const dir = path.join(os.tmpdir(), 'inbox-mail-index');
-  await fsp.mkdir(dir, { recursive: true });
-  const target = path.join(dir, 'Envelope Index');
-  for (const suffix of ['', '-wal', '-shm']) {
-    try {
-      await fsp.copyFile(db + suffix, target + suffix);
-    } catch (err) {
-      if (suffix === '') throw err;
-      await fsp.rm(target + suffix, { force: true });
-    }
-  }
-  return target;
-}
-
-async function queryIndex(db, sql) {
-  try {
-    return await sqlJson(db, sql);
-  } catch (_) {
-    const copy = await copyDatabase(db);
-    return sqlJson(copy, sql);
-  }
-}
+const queryIndex = (db, sql) => queryDb(db, sql, 'mail-index');
 
 // Build the list query from whatever columns this macOS version's index actually has.
 async function buildQuery(db, limit) {
@@ -309,7 +224,6 @@ function emailItem({ id, name, address, subject, summary, time, unread, account,
     incoming: true,
     muted: false,
     lowPriority: false,
-    pinned: false,
     isGroup: false,
     canReply: true,
     address: address || '',
@@ -332,7 +246,7 @@ class MailSource {
     if (Date.now() - this.accountsCheckedAt < 5 * 60 * 1000) return;
     this.accountsCheckedAt = Date.now();
     try {
-      const list = await jxa(ACCOUNTS_SCRIPT, {}, 20000);
+      const list = await mailJxa(ACCOUNTS_SCRIPT, {}, 20000);
       if (Array.isArray(list)) this.accounts = new Map(list.filter((a) => a.id).map((a) => [a.id, a]));
       else this.accountsCheckedAt = 0; // Mail wasn't running; try again next poll
     } catch (_) {
@@ -362,7 +276,7 @@ class MailSource {
   }
 
   async listFromMail(days = FALLBACK_DAYS) {
-    const rows = (await jxa(LIST_SCRIPT, { days }, 90000)) || [];
+    const rows = (await mailJxa(LIST_SCRIPT, { days }, 90000)) || [];
     return rows
       .map((r) => {
         const who = util.parseAddress(r.sender);
@@ -409,12 +323,12 @@ class MailSource {
 }
 
 async function openMessage(item, { markRead = false } = {}) {
-  const data = await jxa(
+  const data = await mailJxa(
     OPEN_SCRIPT,
     { id: item.id, accountId: item.accountId || '', mailboxName: item.mailboxName || '', markRead },
     60000
   );
-  if (!data) throw new MailError('MAIL_SCRIPT', 'Mail didn’t return the email.');
+  if (!data) throw new MailError('SCRIPT', 'Mail didn’t return the email.');
   const content = String(data.content || '');
   return { ...data, content: content.length > 200000 ? `${content.slice(0, 200000)}\n…` : content };
 }
@@ -427,7 +341,7 @@ async function reply(item, data, text, { send = true } = {}) {
   const base = String(data.subject || item.subject || '').trim();
   const subject = /^re:/i.test(base) ? base : `Re: ${base}`;
   const body = `${String(text).trim()}\n\n${util.quoteOriginal({ sender: data.sender, date: data.date, content: data.content })}`;
-  return jxa(
+  return mailJxa(
     REPLY_SCRIPT,
     {
       id: item.id,

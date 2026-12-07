@@ -27,6 +27,12 @@ const NETWORKS = [
   ['tumblr', 'Tumblr', '#36465D'],
   ['sms', 'SMS', '#1A73E8'],
   ['interpals', 'InterPals', '#F08C00'],
+  ['kakaotalk', 'KakaoTalk', '#E5B800'],
+  ['kakao', 'KakaoTalk', '#E5B800'],
+  ['snapchat', 'Snapchat', '#E6C300'],
+  ['teams', 'Teams', '#5B5FC7'],
+  ['gmail', 'Gmail', '#EA4335'],
+  ['outlook', 'Outlook', '#0F6CBD'],
   ['mail', 'Mail', '#2F7CF6'],
   ['beeper', 'Beeper', '#6B5CFF'],
   ['matrix', 'Matrix', '#0DBD8B'],
@@ -57,6 +63,29 @@ function mailTimestamp(value) {
   if (n > 1e12) n /= 1000;
   else if (n < 1.2e9) n += MAC_EPOCH_OFFSET;
   return new Date(n * 1000).toISOString();
+}
+
+// ISO string, Unix seconds or Unix milliseconds -> ISO string (or null).
+function anyTime(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value))) {
+    let n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    if (n < 1e12) n *= 1000;
+    return new Date(n).toISOString();
+  }
+  const t = Date.parse(value);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
+// Used to match the same person across apps ("Mina Park" on Instagram and in Messages).
+function personKey(name) {
+  return String(name || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u{1F000}-\u{1FFFF}☀-➿]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 // "Name <a@b.c>", "\"Name\" <a@b.c>" or "a@b.c" -> { name, address }
@@ -129,6 +158,8 @@ function messageUrl(messageId) {
 
 module.exports = {
   networkInfo,
+  anyTime,
+  personKey,
   mailTimestamp,
   parseAddress,
   isInterPals,

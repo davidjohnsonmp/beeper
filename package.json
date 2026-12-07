@@ -1,8 +1,8 @@
 {
   "name": "unified-inbox",
   "productName": "Inbox",
-  "version": "1.0.0",
-  "description": "Every chat and email in one tab.",
+  "version": "2.0.0",
+  "description": "Every chat and email in one tab, with calendar suggestions, to-dos and priority people.",
   "main": "src/main.js",
   "license": "MIT",
   "private": true,
@@ -33,7 +33,9 @@
       "icon": "build/icon.png",
       "identity": null,
       "extendInfo": {
-        "NSAppleEventsUsageDescription": "Inbox reads your Mail inbox and sends the replies you write."
+        "NSAppleEventsUsageDescription": "Inbox reads your Mail inbox, sends the replies you write through Messages and Mail, and adds events to Calendar and to-dos to Reminders.",
+        "NSMicrophoneUsageDescription": "Lets websites such as WhatsApp record voice messages.",
+        "NSCameraUsageDescription": "Lets websites such as WhatsApp make video calls."
       }
     }
   }

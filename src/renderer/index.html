@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src https:; child-src https:">
+  <title>Inbox</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="frame">
+    <aside class="sidebar">
+      <div class="topbar drag">
+        <div class="topbar-actions">
+          <button class="icon-btn" id="refreshBtn" title="Refresh (⌘R)" aria-label="Refresh">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>
+          </button>
+          <button class="icon-btn" id="settingsBtn" title="Settings (⌘,)" aria-label="Settings">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.6"/><circle cx="6" cy="11.5" r="1.6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <label class="omnibox">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+        <input id="search" type="search" placeholder="Search messages" autocomplete="off" spellcheck="false">
+        <kbd>⌘K</kbd>
+      </label>
+
+      <div class="tiles" id="tiles" aria-label="Website accounts"></div>
+
+      <div class="tools">
+        <button class="tool" id="suggestionsBtn" title="Calendar suggestions (⌘⇧E)">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>
+          <span>Plans</span><b class="tool-count" id="suggestionsCount"></b>
+        </button>
+        <button class="tool" id="todosBtn" title="To-dos (⌘T)">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="3"/><path d="m5.5 8 1.8 1.8L10.8 6"/></svg>
+          <span>To-dos</span><b class="tool-count" id="todosCount"></b>
+        </button>
+      </div>
+
+      <nav class="spaces" id="spaces" aria-label="Filter">
+        <button data-filter="all" class="active">All</button>
+        <button data-filter="unread">Unread<span class="count" id="unreadCount"></span></button>
+        <button data-filter="priority">★ Priority</button>
+        <button data-filter="mail">Mail</button>
+      </nav>
+
+      <div id="notices"></div>
+      <div class="list" id="list" tabindex="0" role="listbox" aria-label="Conversations"></div>
+      <button class="status" id="status" title="Connection status"></button>
+    </aside>
+
+    <main class="card" id="card">
+      <div class="empty" id="empty">
+        <div class="empty-mark" aria-hidden="true"></div>
+        <p class="empty-title">Everything in one place</p>
+        <p class="empty-sub">Pick a conversation, or press <kbd>⌘K</kbd> to jump to one.</p>
+      </div>
+
+      <div class="thread" id="thread" hidden>
+        <header class="thread-head drag">
+          <div class="avatar lg" id="threadAvatar"></div>
+          <div class="thread-titles">
+            <h1 id="threadTitle"></h1>
+            <p id="threadSub"></p>
+          </div>
+          <div class="thread-actions" id="threadActions"></div>
+        </header>
+        <div class="thread-body" id="threadBody"></div>
+        <div class="chips" id="chips"></div>
+        <div class="composer" id="composer">
+          <div class="prompt">
+            <textarea id="draft" rows="1" placeholder="Message"></textarea>
+            <div class="prompt-row">
+              <span class="hint" id="hint"></span>
+              <button class="send" id="sendBtn" title="Send" aria-label="Send" disabled>
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="panel" id="todosPanel" hidden>
+        <header class="panel-head drag">
+          <h1>To-dos</h1>
+          <p>Saved in Apple Reminders</p>
+        </header>
+        <div class="panel-body">
+          <form class="quick-add" id="todoQuickAdd">
+            <input id="todoQuickInput" placeholder="Add a to-do, e.g. “Return field trip forms Friday”" autocomplete="off">
+          </form>
+          <div id="todoList"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="suggestionsPanel" hidden>
+        <header class="panel-head drag">
+          <h1>Plans found in your messages</h1>
+          <p>Add them to Apple Calendar in one click</p>
+        </header>
+        <div class="panel-body" id="suggestionList"></div>
+      </section>
+
+      <div class="webpane off" id="webpane">
+        <header class="web-head drag">
+          <button class="icon-btn" id="webBack" title="Back" aria-label="Back">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
+          </button>
+          <button class="icon-btn" id="webReload" title="Reload (⌘⇧R)" aria-label="Reload">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>
+          </button>
+          <div class="avatar sm" id="webAvatar"></div>
+          <span class="web-title" id="webTitle"></span>
+          <button class="btn ghost" id="webPlan" title="Add something from this tab to your plans">Add to plans</button>
+          <button class="btn ghost" id="webExternal">Open in browser</button>
+        </header>
+        <div class="webviews" id="webviews"></div>
+      </div>
+
+      <div class="toast" id="toast" role="status" hidden></div>
+    </main>
+  </div>
+
+  <div class="overlay" id="palette" hidden>
+    <div class="palette-card" role="dialog" aria-label="Jump to">
+      <div class="palette-input">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+        <input id="paletteInput" placeholder="Jump to a person, chat, email or account…" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="palette-list" id="paletteList"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="planSheet" hidden>
+    <form class="sheet-card plan-card" id="planForm" role="dialog" aria-label="Add to your plans">
+      <header>
+        <h2>Add to your plans</h2>
+        <button type="button" class="icon-btn" data-close="planSheet" aria-label="Close">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+        </button>
+      </header>
+      <section>
+        <div class="seg" id="planSeg">
+          <button type="button" data-mode="event" class="active">Calendar event</button>
+          <button type="button" data-mode="todo">To-do</button>
+        </div>
+        <p class="from" id="planFrom"></p>
+        <div id="eventFields">
+          <label class="field"><span>Title</span><input id="evTitle" type="text" autocomplete="off"></label>
+          <div class="field-row">
+            <label class="field"><span>Date</span><input id="evDate" type="date"></label>
+            <label class="field"><span>Starts</span><input id="evStart" type="time"></label>
+            <label class="field"><span>Ends</span><input id="evEnd" type="time"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="evAllDay"> All day</label>
+          <label class="field"><span>Calendar</span><select id="evCalendar"><option value="">Default calendar</option></select></label>
+          <label class="field"><span>Notes</span><textarea id="evNotes" rows="3"></textarea></label>
+        </div>
+        <div id="todoFields" hidden>
+          <label class="field"><span>To-do</span><input id="tdTitle" type="text" autocomplete="off"></label>
+          <div class="field-row">
+            <label class="field"><span>Due date (optional)</span><input id="tdDate" type="date"></label>
+            <label class="field"><span>Time (optional)</span><input id="tdTime" type="time"></label>
+          </div>
+          <label class="field"><span>Notes</span><textarea id="tdNotes" rows="3"></textarea></label>
+        </div>
+      </section>
+      <footer>
+        <button type="button" class="btn ghost" data-close="planSheet">Cancel</button>
+        <button type="submit" class="btn primary" id="planSubmit">Add to Calendar</button>
+      </footer>
+    </form>
+  </div>
+
+  <div class="overlay" id="sheet" hidden>
+    <form class="sheet-card" id="settingsForm" role="dialog" aria-label="Settings">
+      <header>
+        <h2>Settings</h2>
+        <button type="button" class="icon-btn" data-close="sheet" aria-label="Close">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+        </button>
+      </header>
+
+      <section id="accountsSection">
+        <h3>Website accounts</h3>
+        <p class="help">Each one is the real website, signed in separately, so you can add as many accounts of the same app as you like. New messages from them also show up in the list.</p>
+        <div id="acctList"></div>
+        <div class="row">
+          <select id="acctAdd"></select>
+          <button type="button" class="btn" id="acctAddBtn">Add account</button>
+        </div>
+        <p class="help" id="acctNote"></p>
+      </section>
+
+      <section>
+        <h3>iMessage and SMS</h3>
+        <p class="help">Read straight from the Messages app on this Mac. Needs <b>Full Disk Access</b> for Inbox. The first time you send, macOS asks whether Inbox may control Messages: click Allow.</p>
+        <label class="check"><input type="checkbox" id="imessageEnabled"> Show iMessage and SMS</label>
+      </section>
+
+      <section>
+        <h3>Email, through Apple Mail</h3>
+        <p class="help">Every account in Mail shows up here, including InterPals alerts. To add Gmail, open <b>System Settings → Internet Accounts → Google</b> and turn on Mail. Needs <b>Full Disk Access</b> for the full, fast view.</p>
+        <p class="help state" id="mailState"></p>
+        <label class="check"><input type="checkbox" id="mailEnabled"> Show email</label>
+      </section>
+
+      <section>
+        <h3>KakaoTalk</h3>
+        <p class="help">Uses KakaoTalk for Mac (open and signed in) and the free <b>kakaocli</b> tool. Reading uses the copy of your chats already on this Mac. Sending types into the KakaoTalk window for you: Kakao doesn’t officially allow automated sending, so this carries a small risk to your account.</p>
+        <div id="kakaoInstall" class="install" hidden>
+          <p class="help">Install it once in Terminal:</p>
+          <div class="code-row"><code id="kakaoCmd">brew install silver-flight-group/tap/kakaocli</code><button type="button" class="btn" id="kakaoCopy">Copy</button></div>
+        </div>
+        <p class="help state" id="kakaoState"></p>
+        <label class="check"><input type="checkbox" id="kakaoEnabled"> Show KakaoTalk</label>
+        <label class="check"><input type="checkbox" id="kakaoSend"> Send replies from Inbox</label>
+        <label class="field"><span>Your name in KakaoTalk (optional, so your own messages aren’t announced)</span><input id="kakaoMyName" type="text" autocomplete="off"></label>
+      </section>
+
+      <section>
+        <h3>Permissions</h3>
+        <div class="row">
+          <button type="button" class="btn" data-pane="fda">Full Disk Access</button>
+          <button type="button" class="btn" data-pane="accessibility">Accessibility</button>
+          <button type="button" class="btn" data-pane="automation">Automation</button>
+          <button type="button" class="btn" data-pane="notifications">Notifications</button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Calendar and to-dos</h3>
+        <label class="check"><input type="checkbox" id="suggestEvents"> Suggest calendar events found in messages</label>
+        <label class="field"><span>Add events to</span><select id="calendarName"><option value="">Default calendar</option></select></label>
+        <label class="field"><span>Reminders list for to-dos</span><input id="remindersList" type="text" autocomplete="off"></label>
+      </section>
+
+      <section>
+        <h3>Notifications</h3>
+        <label class="field"><span>Notify me about</span>
+          <select id="notifyMode">
+            <option value="all">Every new message</option>
+            <option value="priority">Only priority people</option>
+            <option value="off">Nothing</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="openAtLogin"> Open Inbox when I log in</label>
+      </section>
+
+      <footer>
+        <button type="button" class="btn ghost" data-close="sheet">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </footer>
+    </form>
+  </div>
+
+  <div class="ctxmenu" id="ctxmenu" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
